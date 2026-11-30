@@ -93,6 +93,7 @@ fi
 # The version marker goes first too, so on-theme-set doesn't report the
 # plugins as out of date.
 printf '%s\n' "$VERSION" > "$WL_INSTALLED_VERSION_FILE"
+git -C "$WL_THEME_DIR" rev-parse --short HEAD > "$WL_INSTALLED_COMMIT_FILE" 2>/dev/null || rm -f "$WL_INSTALLED_COMMIT_FILE"
 mkdir -p "$WL_STATE_DIR"
 [[ -f $WL_EXTRAS_STATE ]] || : > "$WL_EXTRAS_STATE"
 WASTELAND_NO_LOCK_CHECK=1 bash "$WL_EXTRAS/on-theme-set" "$(cat "$WL_THEME_NAME_FILE" 2>/dev/null || echo "")"

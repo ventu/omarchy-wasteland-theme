@@ -49,7 +49,25 @@ Item {
   readonly property color colorFrame: "#2a3123"
   readonly property color colorDenied: "#a85046"
   readonly property var tabLabels: ["STAT", "INV", "DATA", "MAP", "RADIO"]
-  readonly property string activeTab: "STAT"
+  // Easter egg: click DATA and the status line types out which Wasteland
+  // build this is; STAT (or 20 s, or the next lock) brings the stats back.
+  // Mouse only, so nothing typed into the password field can trigger it.
+  property string activeTab: "STAT"
+  property string installedVersion: ""
+  property string installedCommit: ""
+  property int dataTyped: 0
+  readonly property string auraLabel: aura && aura.name ? String(aura.name).replace(/-/g, " ").toUpperCase() : "CLASSIC"
+  readonly property string dataText: "> SYS.INFO  WASTELAND " + (installedVersion ? "v" + installedVersion : "v?")
+    + (installedCommit ? "  BUILD " + installedCommit : "") + "  AURA " + auraLabel
+  function showTab(name) {
+    if (name === "DATA" || name === "STAT") {
+      root.activeTab = name
+      root.dataTyped = 0
+    }
+    root.wakeRequested()
+    root.forcePasswordFocus()
+  }
+  onVisibleChanged: if (!visible) root.activeTab = "STAT"
 
   property string clockText: formatClock()
   property bool caretOn: true
@@ -385,8 +403,40 @@ Item {
           visible: modelData === root.activeTab
           opacity: 0.85
         }
+
+        // Above the full-screen wake area, so a click here picks the tab.
+        MouseArea {
+          anchors.fill: parent
+          cursorShape: modelData === "DATA" || modelData === "STAT" ? Qt.PointingHandCursor : Qt.ArrowCursor
+          onClicked: root.showTab(modelData)
+        }
       }
     }
+  }
+
+  // Installed extras version and build, written by extras/install.sh.
+  FileView {
+    path: Quickshell.env("HOME") + "/.config/omarchy/wasteland/installed-version"
+    printErrors: false
+    onLoaded: root.installedVersion = String(text() || "").trim().replace(/[^0-9A-Za-z.+-]/g, "").slice(0, 16)
+  }
+  FileView {
+    path: Quickshell.env("HOME") + "/.config/omarchy/wasteland/installed-commit"
+    printErrors: false
+    onLoaded: root.installedCommit = String(text() || "").trim().replace(/[^0-9a-f]/g, "").slice(0, 12)
+  }
+
+  // Types the DATA line out once, then stops. Plain text, no effects.
+  Timer {
+    interval: 28
+    running: root.visible && root.activeTab === "DATA" && root.dataTyped < root.dataText.length
+    repeat: true
+    onTriggered: root.dataTyped += 1
+  }
+  Timer {
+    interval: 20000
+    running: root.visible && root.activeTab === "DATA"
+    onTriggered: root.activeTab = "STAT"
   }
 
   // Center stack
@@ -632,8 +682,10 @@ Item {
     Text {
       anchors.horizontalCenter: parent.horizontalCenter
       textFormat: Text.PlainText
-      text: root.statsText
-      color: root.colorMuted
+      text: root.activeTab === "DATA"
+        ? root.dataText.slice(0, root.dataTyped) + (root.caretOn || root.dataTyped < root.dataText.length ? "_" : " ")
+        : root.statsText
+      color: root.activeTab === "DATA" ? root.colorPhosphor : root.colorMuted
       font.family: root.monoFont
       font.pixelSize: Math.round(13 * root.ui)
       font.letterSpacing: 1

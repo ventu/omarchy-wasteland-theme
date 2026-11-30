@@ -22,6 +22,8 @@ WL_EXTRAS_STATE="$WL_STATE_DIR/wasteland-extras.json"
 WL_THEME_NAME_FILE="$WL_STATE_DIR/current/theme.name"
 # Version of the extras the installer last put in place (see extras/VERSION).
 WL_INSTALLED_VERSION_FILE="$WL_USER_CONF_DIR/installed-version"
+# Short git commit of the theme folder at install time (lock screen DATA tab).
+WL_INSTALLED_COMMIT_FILE="$WL_USER_CONF_DIR/installed-commit"
 WL_PLUGIN_IDS=(wasteland.lock wasteland.idle wasteland.workspaces wasteland.clock wasteland.menubutton)
 
 wl_say() { printf '\033[32m==>\033[0m %s\n' "$*"; }

@@ -65,7 +65,7 @@ if [[ -f $WL_HYPR_DIR/hyprland.lua ]] && grep -q 'require("hypr.wasteland")' "$W
   grep -v -e 'require("hypr.wasteland")' -e '^-- Wasteland theme extras (remove with extras/uninstall.sh)$' "$WL_HYPR_DIR/hyprland.lua" > "$WL_HYPR_DIR/.hyprland.lua.new" || true
   mv "$WL_HYPR_DIR/.hyprland.lua.new" "$WL_HYPR_DIR/hyprland.lua"
 fi
-rm -f "$WL_EXTRAS_STATE" "$WL_INSTALLED_VERSION_FILE" "$WL_STATE_DIR/wasteland-stale-notified" \
+rm -f "$WL_EXTRAS_STATE" "$WL_INSTALLED_VERSION_FILE" "$WL_INSTALLED_COMMIT_FILE" "$WL_STATE_DIR/wasteland-stale-notified" \
   "$WL_STATE_DIR/wasteland-update-checked" "$WL_STATE_DIR/wasteland-update-notified"
 (( PURGE )) && rm -rf "$WL_USER_CONF_DIR"
 omarchy-shell shell rescanPlugins >/dev/null 2>&1 || true
