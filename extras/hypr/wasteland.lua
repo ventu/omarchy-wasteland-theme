@@ -30,3 +30,8 @@ o.exec_on_start("sleep 1 && " .. o.launch(os.getenv("HOME") .. "/.local/bin/wast
 -- Waits for the shell itself; does nothing if the theme folder is gone.
 local lock_check = os.getenv("HOME") .. "/.config/omarchy/themes/wasteland/extras/bin/wasteland-lock-check"
 o.exec_on_start("sleep 5; [ -x '" .. lock_check .. "' ] && '" .. lock_check .. "'")
+
+-- Update check after login: at most once a day, one quiet git fetch; offers a
+-- newer Wasteland in a notification. Off with UPDATE_CHECK=0 in features.conf.
+local update_check = os.getenv("HOME") .. "/.config/omarchy/themes/wasteland/extras/bin/wasteland-update-check"
+o.exec_on_start("sleep 30; [ -x '" .. update_check .. "' ] && '" .. update_check .. "'")

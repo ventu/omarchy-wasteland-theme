@@ -71,12 +71,30 @@ Here's what the installer does, so there are no surprises:
 - It adds `~/.config/hypr/wasteland.lua` for the boot animation and CRT effects,
   plus a single `require("hypr.wasteland")` line at the end of
   `~/.config/hypr/hyprland.lua`.
-- It links `~/.local/bin/wasteland-boot`.
+- It links `~/.local/bin/wasteland-boot` and `~/.local/bin/wasteland-update`.
 - It puts your on/off switches in `~/.config/omarchy/wasteland/features.conf`.
 
-After an `omarchy theme update`, just run the installer again to get the
-latest plugins. If you forget, you'll get a notification the next time you
-switch to Wasteland.
+### Keep it up to date
+
+One command gets the latest Wasteland from GitHub and reinstalls the extras:
+
+    wasteland-update            # shows what's new, asks, then updates
+    wasteland-update --check    # only tells you whether an update is waiting
+
+It backs up the theme folder first, only fast-forwards (it stops if you've
+edited files in the theme folder), won't run while your screen is locked, and
+then runs the installer for you. Run it on each machine you use Wasteland on.
+
+You don't have to remember to check: once a day, after you log in or switch to
+Wasteland, the extras quietly ask GitHub whether there's something new (a
+single `git fetch`). If there is, you get a notification with an **Update**
+button that opens a terminal and runs `wasteland-update`. Each new version is
+announced once. Don't want it? Set `UPDATE_CHECK=0` in your `features.conf`.
+Details go to `journalctl --user -t wasteland-update-check`.
+
+If you update with `omarchy theme update` instead, run the installer again
+afterwards (or just `wasteland-update`). If you forget, you'll get a
+notification the next time you switch to Wasteland.
 
 The extras also check that a lock screen is running: at login, after every
 theme switch and at the end of the install. If `wasteland.lock` ever fails to
@@ -96,6 +114,7 @@ and set it to `0`:
     BAR_TABS=1      # STAT INV DATA MAP RADIO workspace tabs
     TAB_LABELS=STAT,INV,DATA,MAP,RADIO   # tab names, see below
     STATUS_STRIP=1  # rust line, trefoil menu button, Wasteland clock
+    UPDATE_CHECK=1  # daily check for a newer Wasteland on GitHub
 
 Then run `omarchy theme set wasteland` again to apply it.
 
@@ -166,7 +185,7 @@ lock screen keeps its STAT / INV / DATA / MAP / RADIO tabs either way.
     extras/install.sh, extras/uninstall.sh                optional add-on
     extras/lib/common.sh, extras/VERSION                  shared paths and checks, extras version
     extras/plugins/wasteland.*                            shell plugins (QML)
-    extras/bin/                                           boot animation, screensaver, lock check
+    extras/bin/                                           boot animation, screensaver, lock check, updater
     extras/assets/                                        trefoil artwork (SVG, PNG, text)
     extras/hooks/, extras/hypr/                           theme-set hook, Hyprland rules
     extras/features.conf, extras/on-theme-set             feature switches

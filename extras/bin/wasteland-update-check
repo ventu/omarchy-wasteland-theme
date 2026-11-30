@@ -1,0 +1,93 @@
+#!/bin/bash
+# Wasteland update check: say so when GitHub has a newer Wasteland.
+#
+# Run at login (hypr/wasteland.lua) and after switching to Wasteland
+# (on-theme-set), in the background. At most once a day it runs one quiet
+# `git fetch` in the theme folder. If there's something new, it shows a
+# notification with an Update button that opens a terminal running
+# wasteland-update. Each new version is announced once.
+#
+# Does nothing when: UPDATE_CHECK=0 in features.conf, Wasteland isn't the
+# current theme, the screen is locked, the shell isn't answering, or the theme
+# folder isn't a git clone. It never changes any files itself.
+#
+#   wasteland-update-check          normal run (daily limit applies)
+#   wasteland-update-check --now    ignore the daily limit and the "already told" note
+#
+# Details: journalctl --user -t wasteland-update-check
+set -uo pipefail
+
+HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+# shellcheck source=../lib/common.sh
+source "$HERE/../lib/common.sh"
+export OMARCHY_SHELL_IPC_TIMEOUT=${OMARCHY_SHELL_IPC_TIMEOUT:-5s}
+export GIT_TERMINAL_PROMPT=0
+
+TAG=wasteland-update-check
+STAMP="$WL_STATE_DIR/wasteland-update-checked"
+TOLD="$WL_STATE_DIR/wasteland-update-notified"
+log() { logger -t "$TAG" -- "$*" 2>/dev/null || true; [[ -t 2 ]] && echo "$TAG: $*" >&2; return 0; }
+
+NOW=0
+[[ ${1:-} == --now ]] && NOW=1
+
+# UPDATE_CHECK from the shipped defaults, then the user's copy (plain 0/1 only).
+UPDATE_CHECK=1
+for conf in "$WL_EXTRAS/features.conf" "$WL_USER_CONF_DIR/features.conf"; do
+  value=$(grep -E '^UPDATE_CHECK=[01]' "$conf" 2>/dev/null | tail -n 1 | cut -c14)
+  [[ -n $value ]] && UPDATE_CHECK=$value
+done
+[[ $UPDATE_CHECK == 1 ]] || exit 0
+[[ $(cat "$WL_THEME_NAME_FILE" 2>/dev/null) == wasteland ]] || exit 0
+git -C "$WL_THEME_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1 || exit 0
+upstream=$(git -C "$WL_THEME_DIR" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null) || exit 0
+
+# Once a day at most (20 h, so a daily login never just misses it).
+if (( ! NOW )) && [[ -n $(find "$STAMP" -mmin -1200 2>/dev/null) ]]; then
+  exit 0
+fi
+
+# Wait up to ~60 s for the shell (at login it may still be starting), and
+# only go on while the screen is unlocked.
+for _ in $(seq 1 60); do wl_shell_up && break; sleep 1; done
+wl_shell_up || { log "shell not answering; skipped"; exit 0; }
+[[ $(wl_lock_state) == unlocked ]] || { log "screen locked or unknown; skipped"; exit 0; }
+
+if ! timeout 30 nice -n 19 git -C "$WL_THEME_DIR" fetch --quiet 2>/dev/null; then
+  log "couldn't reach the git remote; will try again next time"
+  exit 0
+fi
+mkdir -p "$WL_STATE_DIR"
+touch "$STAMP"
+
+behind=$(git -C "$WL_THEME_DIR" rev-list --count "HEAD..$upstream" 2>/dev/null || echo 0)
+if (( behind == 0 )); then
+  log "up to date"
+  exit 0
+fi
+head=$(git -C "$WL_THEME_DIR" rev-parse --short "$upstream")
+if (( ! NOW )) && [[ $(cat "$TOLD" 2>/dev/null) == "$head" ]]; then
+  log "$behind update(s) waiting ($head), already announced"
+  exit 0
+fi
+printf '%s\n' "$head" > "$TOLD"
+
+latest=$(git -C "$WL_THEME_DIR" log -1 --format=%s "$upstream")
+plural=""
+(( behind == 1 )) || plural=s
+title="Wasteland update available"
+body="$behind new change$plural, latest: $latest. Click Update, or run: wasteland-update"
+log "$behind update(s) waiting ($head); notifying"
+
+command -v notify-send >/dev/null 2>&1 || exit 0
+# Waits (up to 12 h) for the Update button; the notification stays until then.
+action=$(timeout 12h notify-send -a Wasteland -A update=Update "$title" "$body" 2>/dev/null) || true
+if [[ $action == update ]]; then
+  cmd="$(printf '%q' "$WL_EXTRAS/bin/wasteland-update") --yes"
+  if command -v omarchy-launch-floating-terminal-with-presentation >/dev/null 2>&1; then
+    omarchy-launch-floating-terminal-with-presentation "$cmd"
+  else
+    setsid -f xdg-terminal-exec -e bash -c "$cmd; read -r -p 'Press Enter to close'" >/dev/null 2>&1 < /dev/null
+  fi
+fi
+exit 0

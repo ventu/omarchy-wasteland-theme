@@ -1,5 +1,6 @@
 # Wasteland extras: shared paths and checks. Sourced by install.sh,
-# uninstall.sh and bin/wasteland-lock-check; not meant to be run on its own.
+# uninstall.sh, bin/wasteland-lock-check, bin/wasteland-update and
+# bin/wasteland-update-check; not meant to be run on its own.
 #
 # Paths: every Wasteland file sits under $HOME/.config and $HOME/.local/state,
 # whatever XDG_CONFIG_HOME / XDG_STATE_HOME say. Omarchy's own commands work

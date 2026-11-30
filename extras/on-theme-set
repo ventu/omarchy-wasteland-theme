@@ -99,7 +99,7 @@ if [[ -n $want && $THEME == wasteland && -d $HOME/.config/omarchy/plugins/wastel
     printf '%s\n' "$want" > "$STATE_DIR/wasteland-stale-notified"
     command -v notify-send >/dev/null 2>&1 &&
       notify-send -a Wasteland "Wasteland extras need updating" \
-        "The theme is at ${want}, the installed extras at ${have:-an older version}. Run: bash ~/.config/omarchy/themes/wasteland/extras/install.sh" \
+        "The theme is at ${want}, the installed extras at ${have:-an older version}. Run: wasteland-update" \
         >/dev/null 2>&1 &
   fi
 fi
@@ -108,5 +108,11 @@ fi
 # wasteland.lock failed to load). In the background: it waits on the shell.
 if [[ ${WASTELAND_NO_LOCK_CHECK:-0} != 1 && -x $DIR/bin/wasteland-lock-check ]]; then
   setsid -f "$DIR/bin/wasteland-lock-check" >/dev/null 2>&1 < /dev/null
+fi
+
+# Newer Wasteland on GitHub? At most once a day, and only with Wasteland on
+# (the check itself also honours UPDATE_CHECK=0). Skipped during install.sh.
+if [[ $THEME == wasteland && ${WASTELAND_NO_LOCK_CHECK:-0} != 1 && -x $DIR/bin/wasteland-update-check ]]; then
+  setsid -f "$DIR/bin/wasteland-update-check" >/dev/null 2>&1 < /dev/null
 fi
 exit 0

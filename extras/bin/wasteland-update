@@ -1,0 +1,118 @@
+#!/bin/bash
+# Wasteland update: pull the latest theme from GitHub and reinstall the extras.
+#
+#   wasteland-update           update if there is anything new, then reinstall
+#   wasteland-update --check   only say whether an update is waiting (no changes)
+#   wasteland-update --yes     don't ask before updating
+#
+# Steps: refuse as root, while the screen is locked or while the shell isn't
+# answering; fetch from the theme's git remote; show what's new; back up the
+# theme folder to ~/.local/state/omarchy/wasteland-backups/<timestamp>-update/;
+# fast-forward the theme folder; run extras/install.sh from the updated copy
+# (which backs up and restarts the shell itself). Never touches shell.json.
+#
+# Stops without changing anything if the theme folder isn't a git clone, has
+# local edits, or has diverged from GitHub.
+#
+# Exit status: 0 up to date or updated, 1 error, 10 (--check only) an update
+# is waiting.
+#
+# Everything runs inside main(), called on the last line: bash reads a script
+# as it goes, and this one replaces its own file when it pulls.
+
+main() {
+  set -euo pipefail
+  local here
+  here="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+  # shellcheck source=../lib/common.sh
+  source "$here/../lib/common.sh"
+  export OMARCHY_SHELL_IPC_TIMEOUT=${OMARCHY_SHELL_IPC_TIMEOUT:-10s}
+  export GIT_TERMINAL_PROMPT=0
+
+  local check=0 yes=0 arg
+  for arg in "$@"; do
+    case $arg in
+      --check) check=1 ;;
+      --yes | -y) yes=1 ;;
+      -h | --help) sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; return 0 ;;
+      *) wl_die "unknown option: $arg (try --help)" ;;
+    esac
+  done
+
+  (( EUID != 0 )) || wl_die "run this as your own user, not root (no sudo needed)."
+  command -v git >/dev/null 2>&1 || wl_die "git not found."
+  git -C "$WL_THEME_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1 ||
+    wl_die "$WL_THEME_DIR isn't a git clone, so it can't update itself. Reinstall it with: omarchy theme install https://github.com/ventu/omarchy-wasteland-theme"
+  local upstream
+  upstream=$(git -C "$WL_THEME_DIR" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null) ||
+    wl_die "the theme's git clone has no upstream branch to update from."
+
+  wl_say "Checking GitHub for Wasteland updates"
+  timeout 60 git -C "$WL_THEME_DIR" fetch --quiet ||
+    wl_die "couldn't reach the theme's git remote. Check your network and try again."
+
+  local behind ahead
+  behind=$(git -C "$WL_THEME_DIR" rev-list --count "HEAD..$upstream")
+  ahead=$(git -C "$WL_THEME_DIR" rev-list --count "$upstream..HEAD")
+  local want have
+  want=$({ tr -d "[:space:]" < "$WL_EXTRAS/VERSION"; } 2>/dev/null || true)
+  have=$({ tr -d "[:space:]" < "$WL_INSTALLED_VERSION_FILE"; } 2>/dev/null || true)
+  # Extras installed (any wasteland plugin present) but older than this folder.
+  local stale=0
+  [[ -d $WL_PLUGINS_DIR/wasteland.lock && -n $want && $have != "$want" ]] && stale=1
+
+  if (( behind == 0 && stale == 0 )); then
+    wl_say "Wasteland is up to date ($(git -C "$WL_THEME_DIR" log -1 --format='%h %s'))."
+    return 0
+  fi
+
+  if (( behind > 0 )); then
+    echo "New on GitHub ($behind change$( (( behind == 1 )) || echo s)):"
+    git -C "$WL_THEME_DIR" log --format='  %h %s' "HEAD..$upstream"
+  else
+    echo "The theme folder is at ${want}, but the installed extras are at ${have:-an older version}."
+  fi
+  if (( check )); then
+    echo "Run wasteland-update to install it."
+    return 10
+  fi
+
+  # Refuse anything that a fast-forward would lose or that would conflict.
+  if [[ -n $(git -C "$WL_THEME_DIR" status --porcelain --untracked-files=no) ]]; then
+    git -C "$WL_THEME_DIR" status --short --untracked-files=no >&2
+    wl_die "the theme folder has local edits (above). Move them out of the way, then run this again."
+  fi
+  (( ahead == 0 )) ||
+    wl_die "the theme folder has $ahead local commit(s) that aren't on GitHub, so it can't simply fast-forward. Sort that out with git in $WL_THEME_DIR first."
+
+  wl_require_unlocked
+
+  if (( ! yes )) && [[ -t 0 ]]; then
+    local reply
+    read -r -p "Update now? [Y/n] " reply
+    [[ -z $reply || $reply == [Yy]* ]] || { echo "Nothing changed."; return 0; }
+  fi
+
+  if (( behind > 0 )); then
+    local backup
+    backup="$WL_STATE_DIR/wasteland-backups/$(date +%Y%m%d-%H%M%S)-update"
+    mkdir -p "$backup"
+    cp -a "$WL_THEME_DIR" "$backup/theme-wasteland"
+    wl_say "Theme folder backed up to $backup"
+    git -C "$WL_THEME_DIR" merge --ff-only --quiet "$upstream" ||
+      wl_die "the update didn't apply cleanly; your theme folder is unchanged. Backup: $backup"
+    wl_say "Theme updated to $(git -C "$WL_THEME_DIR" log -1 --format='%h %s')"
+  fi
+
+  if [[ -d $WL_PLUGINS_DIR/wasteland.lock ]]; then
+    wl_require_unlocked "The theme is updated; run wasteland-update again to reinstall the extras."
+    # The installer from the updated folder, not the one this script came with.
+    bash "$WL_EXTRAS/install.sh"
+  else
+    wl_say "The extras aren't installed, so only the theme was updated."
+    echo "Install them with: bash $WL_EXTRAS/install.sh"
+  fi
+  rm -f "$WL_STATE_DIR/wasteland-update-notified"
+}
+
+main "$@"; exit $?

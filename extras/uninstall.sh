@@ -56,13 +56,15 @@ for id in "${WL_PLUGIN_IDS[@]}"; do
 done
 [[ -e $WL_HOOK_DIR/20-wasteland-extras ]] && mv "$WL_HOOK_DIR/20-wasteland-extras" "$BACKUP/"
 [[ -L $WL_BIN_DIR/wasteland-boot ]] && rm -f "$WL_BIN_DIR/wasteland-boot"
+[[ -L $WL_BIN_DIR/wasteland-update ]] && rm -f "$WL_BIN_DIR/wasteland-update"
 [[ -e $WL_HYPR_DIR/wasteland.lua ]] && mv "$WL_HYPR_DIR/wasteland.lua" "$BACKUP/"
 if [[ -f $WL_HYPR_DIR/hyprland.lua ]] && grep -q 'require("hypr.wasteland")' "$WL_HYPR_DIR/hyprland.lua"; then
   cp -a "$WL_HYPR_DIR/hyprland.lua" "$BACKUP/hyprland.lua"
   grep -v -e 'require("hypr.wasteland")' -e '^-- Wasteland theme extras (remove with extras/uninstall.sh)$' "$WL_HYPR_DIR/hyprland.lua" > "$WL_HYPR_DIR/.hyprland.lua.new" || true
   mv "$WL_HYPR_DIR/.hyprland.lua.new" "$WL_HYPR_DIR/hyprland.lua"
 fi
-rm -f "$WL_EXTRAS_STATE" "$WL_INSTALLED_VERSION_FILE" "$WL_STATE_DIR/wasteland-stale-notified"
+rm -f "$WL_EXTRAS_STATE" "$WL_INSTALLED_VERSION_FILE" "$WL_STATE_DIR/wasteland-stale-notified" \
+  "$WL_STATE_DIR/wasteland-update-checked" "$WL_STATE_DIR/wasteland-update-notified"
 (( PURGE )) && rm -rf "$WL_USER_CONF_DIR"
 omarchy-shell shell rescanPlugins >/dev/null 2>&1 || true
 

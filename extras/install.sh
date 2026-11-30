@@ -76,6 +76,7 @@ wl_say "Plugins copied to $WL_PLUGINS_DIR"
 install -m 755 "$WL_EXTRAS/hooks/20-wasteland-extras" "$WL_HOOK_DIR/20-wasteland-extras"
 [[ -f $WL_USER_CONF_DIR/features.conf ]] || install -m 644 "$WL_EXTRAS/features.conf" "$WL_USER_CONF_DIR/features.conf"
 ln -sfn "$WL_EXTRAS/bin/wasteland-boot" "$WL_BIN_DIR/wasteland-boot"
+ln -sfn "$WL_EXTRAS/bin/wasteland-update" "$WL_BIN_DIR/wasteland-update"
 [[ -e $WL_HYPR_DIR/wasteland.lua ]] && cp -a "$WL_HYPR_DIR/wasteland.lua" "$BACKUP/"
 install -m 644 "$WL_EXTRAS/hypr/wasteland.lua" "$WL_HYPR_DIR/wasteland.lua"
 if [[ -f $WL_HYPR_DIR/hyprland.lua ]] && ! grep -q 'require("hypr.wasteland")' "$WL_HYPR_DIR/hyprland.lua"; then
