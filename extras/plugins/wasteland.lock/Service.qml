@@ -55,17 +55,31 @@ Item {
   readonly property string extrasStatePath: stateHome + "/omarchy/wasteland-extras.json"
   property bool extrasPipBoyLock: false
   property bool extrasCrt: false
+  // Aura colours for the current zone wallpaper (extras/auras.conf), or null
+  // for the classic green.
+  property var extrasAura: null
+
+  function validAura(a) {
+    if (!a || typeof a !== "object") return null
+    var hex = /^#[0-9a-fA-F]{6}$/
+    var keys = ["accent", "glow", "muted", "line"]
+    for (var i = 0; i < keys.length; i++) if (!hex.test(String(a[keys[i]] || ""))) return null
+    return { name: String(a.name || ""), accent: a.accent, glow: a.glow, muted: a.muted, line: a.line }
+  }
 
   function applyExtras(text) {
     var pip = false
     var crt = false
+    var aura = null
     try {
       var j = JSON.parse(text || "{}")
       pip = j.lockView === "pipboy"
       crt = j.crt === true
+      aura = validAura(j.aura)
     } catch (e) {}
     extrasPipBoyLock = pip
     extrasCrt = crt
+    extrasAura = aura
     try { if (!crt) crtCancel() } catch (e) {}
   }
 
@@ -640,6 +654,7 @@ Item {
       Component {
         id: pipBoyLockComponent
         PipBoyLockView {
+          aura: root.extrasAura
           backgroundPath: root.backgroundPath
           videoPosterPath: root.videoPosterPath
           backgroundVersion: root.backgroundVersion
@@ -705,6 +720,7 @@ Item {
     Component {
       id: pipBoyPreviewComponent
       PipBoyLockView {
+        aura: root.extrasAura
         backgroundPath: root.backgroundPath
         videoPosterPath: root.videoPosterPath
         backgroundVersion: root.backgroundVersion

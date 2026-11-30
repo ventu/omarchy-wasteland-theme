@@ -48,6 +48,8 @@ for id in omarchy.lock omarchy.idle; do
   fi
 done
 
+pkill -f "$WL_EXTRAS/bin/wasteland-aura-watch" 2>/dev/null || true
+
 # 2. Move the files out.
 wl_require_unlocked "Stock pieces are back; run this script again to remove the files."
 mkdir -p "$BACKUP/plugins"

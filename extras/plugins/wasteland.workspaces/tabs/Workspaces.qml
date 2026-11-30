@@ -34,14 +34,23 @@ BarWidget {
   // is wasteland.clock and the trefoil is the wasteland.menubutton menu button.
   property bool extrasStatusStrip: false
   readonly property bool strip: root.extrasStatusStrip && !root.vertical
-  readonly property color rust: "#8a4b2a"
-  readonly property color tabRust: "#9a5a32"
+  // Zone aura (extras/auras.conf): tints the strip and active tab; null = classic.
+  property var aura: null
+  readonly property color rust: root.aura ? root.aura.line : "#8a4b2a"
+  readonly property color tabRust: root.aura ? root.aura.line : "#9a5a32"
+
+  function validAura(a) {
+    if (!a || typeof a !== "object") return null
+    var hex = /^#[0-9a-fA-F]{6}$/
+    return hex.test(String(a.accent || "")) && hex.test(String(a.line || "")) ? a : null
+  }
 
   function applyExtras(text) {
     try {
       var state = JSON.parse(String(text || "{}"))
       root.extrasBarTabs = state.barTabs === true
       root.extrasStatusStrip = state.statusStrip === true
+      root.aura = root.validAura(state.aura)
       var labels = state.tabLabels
       root.tabLabels = Array.isArray(labels) && labels.length > 0
         ? labels.map(function (label) { return String(label === null || label === undefined ? "" : label) })
@@ -50,6 +59,7 @@ BarWidget {
       root.tabLabels = root.defaultTabLabels
       root.extrasBarTabs = false
       root.extrasStatusStrip = false
+      root.aura = null
     }
   }
 
@@ -302,7 +312,7 @@ BarWidget {
 
   readonly property real trailingGap: root.vertical ? 0 : Style.spaceReal(1.5)
   readonly property color tabColor: root.bar ? root.bar.barForeground : Commons.Color.foreground
-  readonly property color tabAccent: Commons.Color.accent
+  readonly property color tabAccent: root.aura ? root.aura.accent : Commons.Color.accent
 
   // The trefoil now replaces the Omarchy logo on the menu button (wasteland.menubutton).
   readonly property real lead: 0

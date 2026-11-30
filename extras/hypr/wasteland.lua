@@ -31,6 +31,11 @@ o.exec_on_start("sleep 1 && " .. o.launch(os.getenv("HOME") .. "/.local/bin/wast
 local lock_check = os.getenv("HOME") .. "/.config/omarchy/themes/wasteland/extras/bin/wasteland-lock-check"
 o.exec_on_start("sleep 5; [ -x '" .. lock_check .. "' ] && '" .. lock_check .. "'")
 
+-- Aura watch: recolours the extras when the background changes to one of the
+-- zone wallpapers (and back). Sleeps on inotify; no polling. One copy only.
+local aura_watch = os.getenv("HOME") .. "/.config/omarchy/themes/wasteland/extras/bin/wasteland-aura-watch"
+o.exec_on_start("sleep 3; [ -x '" .. aura_watch .. "' ] && '" .. aura_watch .. "'")
+
 -- Update check after login: at most once a day, one quiet git fetch; offers a
 -- newer Wasteland in a notification. Off with UPDATE_CHECK=0 in features.conf.
 local update_check = os.getenv("HOME") .. "/.config/omarchy/themes/wasteland/extras/bin/wasteland-update-check"

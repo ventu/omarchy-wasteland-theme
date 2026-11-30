@@ -27,11 +27,18 @@ BarWidget {
   function wastelandDate(d) { return pad2(d.getDate()) + "." + wastelandMonths[d.getMonth()] + "." + d.getFullYear() }
   function wastelandTime(d) { return pad2(d.getHours()) + ":" + pad2(d.getMinutes()) }
 
+  // Zone aura (extras/auras.conf): the time takes its accent; null = amber.
+  property string auraAccent: ""
+
   function applyExtras(text) {
     try {
-      root.extrasStatusStrip = JSON.parse(String(text || "{}")).statusStrip === true
+      var state = JSON.parse(String(text || "{}"))
+      root.extrasStatusStrip = state.statusStrip === true
+      var accent = state.aura ? String(state.aura.accent || "") : ""
+      root.auraAccent = /^#[0-9a-fA-F]{6}$/.test(accent) ? accent : ""
     } catch (e) {
       root.extrasStatusStrip = false
+      root.auraAccent = ""
     }
   }
 
@@ -216,7 +223,7 @@ BarWidget {
       }
       Text {
         text: root.wastelandTime(root.displayDate)
-        color: "#b58a3a"
+        color: root.auraAccent || "#b58a3a"
         font.family: button.fontFamily
         font.pixelSize: button.fontSize
         renderType: Text.NativeRendering

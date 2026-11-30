@@ -22,7 +22,7 @@ STATE="$STATE_DIR/wasteland-extras.json"
 USER_CONF_DIR="$HOME/.config/omarchy/wasteland"
 USER_CONF="$USER_CONF_DIR/features.conf"
 
-BOOT=1 LOCK_VIEW=1 CRT=1 SCREENSAVER=1 BAR_TABS=1 STATUS_STRIP=1
+BOOT=1 LOCK_VIEW=1 CRT=1 SCREENSAVER=1 BAR_TABS=1 STATUS_STRIP=1 AURA=1
 read_conf() {
   # Only plain NAME=0/1 lines are read; nothing in the file is executed.
   local key value
@@ -30,16 +30,34 @@ read_conf() {
   while IFS='=' read -r key value; do
     value=${value:0:1}
     case "$key" in
-      BOOT | LOCK_VIEW | CRT | SCREENSAVER | BAR_TABS | STATUS_STRIP) [[ $value == [01] ]] && printf -v "$key" '%s' "$value" ;;
+      BOOT | LOCK_VIEW | CRT | SCREENSAVER | BAR_TABS | STATUS_STRIP | AURA) [[ $value == [01] ]] && printf -v "$key" '%s' "$value" ;;
     esac
-  done < <(grep -E '^(BOOT|LOCK_VIEW|CRT|SCREENSAVER|BAR_TABS|STATUS_STRIP)=[01]' "$1")
+  done < <(grep -E '^(BOOT|LOCK_VIEW|CRT|SCREENSAVER|BAR_TABS|STATUS_STRIP|AURA)=[01]' "$1")
 }
 read_conf "$DIR/features.conf"
 read_conf "$USER_CONF"
 
 if [[ $THEME != "wasteland" ]]; then
-  BOOT=0 LOCK_VIEW=0 CRT=0 SCREENSAVER=0 BAR_TABS=0 STATUS_STRIP=0
+  BOOT=0 LOCK_VIEW=0 CRT=0 SCREENSAVER=0 BAR_TABS=0 STATUS_STRIP=0 AURA=0
 fi
+
+# Aura: the current background backgrounds/zone-<n>-<name>.png picks the
+# colours for <name> from auras.conf. Any other background: no aura (green).
+aura_json() {
+  local bg stem name accent glow muted line rest
+  [[ $AURA == 1 ]] || return 0
+  bg=$(readlink -f -- "$STATE_DIR/current/background" 2>/dev/null) || return 0
+  stem=${bg##*/}; stem=${stem%.*}
+  [[ $stem =~ ^zone-[0-9]+-([a-z0-9-]+)$ ]] || return 0
+  # Omarchy keeps a copy of the theme at current/theme, so either path counts.
+  [[ ${bg%/*} == */backgrounds ]] || return 0
+  while read -r name accent glow muted line rest; do
+    [[ $name == "${BASH_REMATCH[1]}" ]] || continue
+    for c in "$accent" "$glow" "$muted" "$line"; do [[ $c =~ ^#[0-9a-fA-F]{6}$ ]] || return 0; done
+    printf ',"aura":{"name":"%s","accent":"%s","glow":"%s","muted":"%s","line":"%s"}' "$name" "$accent" "$glow" "$muted" "$line"
+    return 0
+  done < <(grep -E '^[a-z0-9-]+[[:space:]]+#' "$DIR/auras.conf" 2>/dev/null)
+}
 
 # TAB_LABELS=STAT,INV,DATA,MAP,RADIO renames the bar's workspace tabs (1, 2, 3...).
 # Comma-separated, up to 10; blank means the defaults. Read as plain text.
@@ -78,8 +96,13 @@ mkdir -p "$STATE_DIR"
 existed=0
 [[ -f $STATE ]] && existed=1
 # Written in place (not renamed) so the plugins' file watches see it.
-printf '{"theme":"%s","boot":%s,"lockView":"%s","crt":%s,"screensaver":%s,"barTabs":%s,"statusStrip":%s%s}\n' \
-  "${THEME//\"/}" "$(flag "$BOOT")" "$view" "$(flag "$CRT")" "$(flag "$SCREENSAVER")" "$(flag "$BAR_TABS")" "$(flag "$STATUS_STRIP")" "$(labels_json "$TAB_LABELS")" > "$STATE"
+new=$(printf '{"theme":"%s","boot":%s,"lockView":"%s","crt":%s,"screensaver":%s,"barTabs":%s,"statusStrip":%s%s%s}' \
+  "${THEME//\"/}" "$(flag "$BOOT")" "$view" "$(flag "$CRT")" "$(flag "$SCREENSAVER")" "$(flag "$BAR_TABS")" "$(flag "$STATUS_STRIP")" "$(labels_json "$TAB_LABELS")" "$(aura_json)")
+# Only rewrite when something changed, so the plugins don't reload for nothing.
+[[ $(cat "$STATE" 2>/dev/null) == "$new" ]] || printf '%s\n' "$new" > "$STATE"
+
+# Background changed (bin/wasteland-aura-watch): only the state file above.
+[[ ${WASTELAND_AURA_ONLY:-0} == 1 ]] && exit 0
 
 # The plugins only watch a file that existed when the shell started. install.sh
 # writes it before enabling them, so this is only a fallback. omarchy-restart-shell

@@ -133,6 +133,30 @@ load (after a big Omarchy update, say), Omarchy's own lock screen is turned
 back on and you get a notification, so your screen never goes without a lock.
 Details go to `journalctl --user -t wasteland-lock-check`.
 
+### Zone wallpapers and auras
+
+Besides the classic green wasteland, the theme comes with six zone
+wallpapers. Each one is loosely inspired by the mood of a faction from the
+Fallout games. They're original artwork: no game art, logos or emblems.
+
+| Wallpaper | Aura | Inspired by |
+|---|---|---|
+| Steel Order | gunmetal and crimson, riveted chevron shield | Brotherhood of Steel |
+| Desert Republic | sand and faded navy, tattered banner at sundown | NCR |
+| Bronze Legion | oxblood and bronze, laurels and columns | Caesar's Legion |
+| Shadow Directorate | black and cold blue, radar scope | Enclave |
+| Harbor Militia | night navy and cream, radio mast and flare | Minutemen |
+| Clean Room | black-teal and white, hex lab grid | Institute |
+
+Pick one with Omarchy's background switcher like any other wallpaper. With
+the extras installed, the lock screen, bar tabs, status strip, clock and
+trefoil menu button take on that zone's colours (its *aura*) right away, and
+go back to green when you switch back to `wasteland.png`. Set `AURA=0` in your
+`features.conf` to keep them green with any wallpaper.
+
+The wallpapers are drawn by `tools/make-zone-wallpapers.py` from the colours
+in `extras/auras.conf`. Change a colour there and run the script to redraw them.
+
 ### Turn off the extras you don't want
 
 Don't love one of the effects? Open `~/.config/omarchy/wasteland/features.conf`
@@ -145,6 +169,7 @@ and set it to `0`:
     BAR_TABS=1      # STAT INV DATA MAP RADIO workspace tabs
     TAB_LABELS=STAT,INV,DATA,MAP,RADIO   # tab names, see below
     STATUS_STRIP=1  # rust line, trefoil menu button, Wasteland clock
+    AURA=1          # tint the extras to match a zone wallpaper
     UPDATE_CHECK=1  # daily check for a newer Wasteland on GitHub
 
 Then run `omarchy theme set wasteland` again to apply it.
@@ -216,7 +241,9 @@ lock screen keeps its STAT / INV / DATA / MAP / RADIO tabs either way.
     extras/install.sh, extras/uninstall.sh                optional add-on
     extras/lib/common.sh, extras/VERSION                  shared paths and checks, extras version
     extras/plugins/wasteland.*                            shell plugins (QML)
-    extras/bin/                                           boot animation, screensaver, lock check, updater
+    extras/bin/                                           boot animation, screensaver, lock check, updater, aura watch
+    extras/auras.conf                                     zone wallpaper colours (auras)
+    tools/make-zone-wallpapers.py                         draws backgrounds/zone-*.png
     extras/assets/                                        trefoil artwork (SVG, PNG, text)
     extras/hooks/, extras/hypr/                           theme-set hook, Hyprland rules
     extras/features.conf, extras/on-theme-set             feature switches

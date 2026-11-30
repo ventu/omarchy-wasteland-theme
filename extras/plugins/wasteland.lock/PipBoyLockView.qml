@@ -40,10 +40,12 @@ Item {
   readonly property color colorBgLift: "#14170f"
   readonly property color colorFg: "#a8b59a"
   readonly property color colorBright: "#d4dcc8"
-  readonly property color colorPhosphor: "#8fbf6a"
-  readonly property color colorAccent: "#7f9a6a"
-  readonly property color colorMuted: "#6a7460"
-  readonly property color colorRule: "#3a4232"
+  // Zone aura (extras/auras.conf) from the lock service, or null for green.
+  property var aura: null
+  readonly property color colorPhosphor: aura ? aura.glow : "#8fbf6a"
+  readonly property color colorAccent: aura ? aura.accent : "#7f9a6a"
+  readonly property color colorMuted: aura ? aura.muted : "#6a7460"
+  readonly property color colorRule: aura ? aura.line : "#3a4232"
   readonly property color colorFrame: "#2a3123"
   readonly property color colorDenied: "#a85046"
   readonly property var tabLabels: ["STAT", "INV", "DATA", "MAP", "RADIO"]

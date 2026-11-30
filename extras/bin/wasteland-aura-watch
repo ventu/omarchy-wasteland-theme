@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Wasteland aura watch: retint the extras when the background changes.
+
+Omarchy has no hook for a background change: the background picker and
+`omarchy theme bg next` just repoint ~/.local/state/omarchy/current/background.
+This waits on that folder with inotify (no polling: the process sleeps until
+the kernel reports a change) and, when the link changes, runs on-theme-set in
+aura-only mode, which rewrites the aura in wasteland-extras.json. The
+Wasteland plugins watch that file and recolour themselves.
+
+Started at login by hypr/wasteland.lua and by install.sh. One copy per
+session (a lock in $XDG_RUNTIME_DIR). Exits by itself once the Wasteland theme
+folder is gone. Only uses the Python standard library.
+"""
+import ctypes
+import ctypes.util
+import fcntl
+import os
+import struct
+import subprocess
+import sys
+import time
+
+HOME = os.path.expanduser("~")
+CURRENT = os.path.join(HOME, ".local/state/omarchy/current")
+THEME_NAME = os.path.join(CURRENT, "theme.name")
+ON_THEME_SET = os.path.join(HOME, ".config/omarchy/themes/wasteland/extras/on-theme-set")
+RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
+
+IN_CREATE, IN_MOVED_TO, IN_DELETE_SELF, IN_MOVE_SELF = 0x100, 0x80, 0x400, 0x800
+EVENT = struct.Struct("iIII")
+
+
+def refresh():
+    if not os.path.isfile(ON_THEME_SET):
+        sys.exit(0)  # theme removed: nothing left to tint
+    try:
+        with open(THEME_NAME, encoding="utf-8") as f:
+            theme = f.read().strip()
+    except OSError:
+        theme = ""
+    env = dict(os.environ, WASTELAND_AURA_ONLY="1")
+    subprocess.run(["bash", ON_THEME_SET, theme], env=env,
+                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def main():
+    lock = open(os.path.join(RUNTIME, "wasteland-aura-watch.lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return 0  # already running
+
+    libc = ctypes.CDLL(ctypes.util.find_library("c"), use_errno=True)
+    while True:
+        while not os.path.isdir(CURRENT):  # only while Omarchy recreates it
+            time.sleep(1)
+        fd = libc.inotify_init1(os.O_CLOEXEC)
+        if fd < 0:
+            return 1
+        wd = libc.inotify_add_watch(fd, CURRENT.encode(), IN_CREATE | IN_MOVED_TO | IN_DELETE_SELF | IN_MOVE_SELF)
+        if wd < 0:
+            os.close(fd)
+            return 1
+        refresh()  # catch anything that changed while we weren't watching
+        rewatch = False
+        while not rewatch:
+            data = os.read(fd, 4096)  # blocks until something happens
+            changed = False
+            pos = 0
+            while pos + EVENT.size <= len(data):
+                _, mask, _, length = EVENT.unpack_from(data, pos)
+                name = data[pos + EVENT.size:pos + EVENT.size + length].split(b"\0", 1)[0]
+                pos += EVENT.size + length
+                if mask & (IN_DELETE_SELF | IN_MOVE_SELF):
+                    rewatch = True  # the folder itself was replaced
+                elif name in (b"background", b"theme.name"):
+                    changed = True
+            if changed:
+                time.sleep(0.3)  # let a theme switch finish writing
+                refresh()
+        os.close(fd)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

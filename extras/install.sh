@@ -129,6 +129,12 @@ if ! wl_plugin_enabled wasteland.menubutton; then
   fi
 fi
 
+# Aura watch (recolours on background changes): restart it so it runs the
+# code just installed. Normally started at login by hypr/wasteland.lua.
+pkill -f "$WL_EXTRAS/bin/wasteland-aura-watch" 2>/dev/null || true
+for _ in $(seq 1 20); do pgrep -f "$WL_EXTRAS/bin/wasteland-aura-watch" >/dev/null || break; sleep 0.1; done
+setsid -f "$WL_EXTRAS/bin/wasteland-aura-watch" >/dev/null 2>&1 < /dev/null || true
+
 if (( upgraded )); then
   # The shell caches compiled QML by path, so updated plugin files need a restart.
   wl_require_unlocked "Restart the shell yourself once unlocked: omarchy-restart-shell"

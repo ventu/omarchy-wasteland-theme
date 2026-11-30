@@ -13,13 +13,21 @@ BarWidget {
   moduleName: "wasteland.menubutton"
 
   property bool extrasStatusStrip: false
-  readonly property string trefoilPath: Quickshell.env("HOME") + "/.config/omarchy/themes/wasteland/extras/assets/trefoil-accent.svg"
+  // Zone aura (extras/auras.conf): a trefoil in that aura's accent colour,
+  // assets/trefoil-<name>.svg (made by tools/make-zone-wallpapers.py).
+  property string auraName: ""
+  readonly property string assetsDir: Quickshell.env("HOME") + "/.config/omarchy/themes/wasteland/extras/assets/"
+  readonly property string trefoilPath: root.assetsDir + (root.auraName ? "trefoil-" + root.auraName + ".svg" : "trefoil-accent.svg")
 
   function applyExtras(text) {
     try {
-      root.extrasStatusStrip = JSON.parse(String(text || "{}")).statusStrip === true
+      var state = JSON.parse(String(text || "{}"))
+      root.extrasStatusStrip = state.statusStrip === true
+      var name = state.aura ? String(state.aura.name || "") : ""
+      root.auraName = /^[a-z0-9-]+$/.test(name) ? name : ""
     } catch (e) {
       root.extrasStatusStrip = false
+      root.auraName = ""
     }
   }
 
