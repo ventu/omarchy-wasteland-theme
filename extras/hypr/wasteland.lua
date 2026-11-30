@@ -36,7 +36,8 @@ o.exec_on_start("sleep 5; [ -x '" .. lock_check .. "' ] && '" .. lock_check .. "
 local aura_watch = os.getenv("HOME") .. "/.config/omarchy/themes/wasteland/extras/bin/wasteland-aura-watch"
 o.exec_on_start("sleep 3; [ -x '" .. aura_watch .. "' ] && '" .. aura_watch .. "'")
 
--- Update check after login: at most once a day, one quiet git fetch; offers a
--- newer Wasteland in a notification. Off with UPDATE_CHECK=0 in features.conf.
+-- Update check after login: one quiet git fetch (retried while the network
+-- comes up); if a newer Wasteland is waiting, a notification offers it, once
+-- per login. Off with UPDATE_CHECK=0 in features.conf.
 local update_check = os.getenv("HOME") .. "/.config/omarchy/themes/wasteland/extras/bin/wasteland-update-check"
-o.exec_on_start("sleep 30; [ -x '" .. update_check .. "' ] && '" .. update_check .. "'")
+o.exec_on_start("sleep 30; [ -x '" .. update_check .. "' ] && '" .. update_check .. "' --login")

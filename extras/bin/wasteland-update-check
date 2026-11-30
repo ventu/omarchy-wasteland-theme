@@ -1,20 +1,22 @@
 #!/bin/bash
 # Wasteland update check: say so when GitHub has a newer Wasteland.
 #
-# Run at login (hypr/wasteland.lua) and after switching to Wasteland
-# (on-theme-set), in the background. At most once a day it runs one quiet
-# `git fetch` in the theme folder. If there's something new, it shows a
-# notification with an Update button that opens a terminal running
-# wasteland-update. Each new version is announced once.
+# Runs one quiet `git fetch` in the theme folder. If GitHub has something new,
+# it shows a notification with an Update button that opens a terminal running
+# wasteland-update.
+#
+#   wasteland-update-check --login  at login (hypr/wasteland.lua): always
+#                                   checks, retries while the network comes
+#                                   up, and reminds you once per login while
+#                                   an update is waiting
+#   wasteland-update-check          after switching to Wasteland (on-theme-set):
+#                                   at most once a day, each version once
+#   wasteland-update-check --now    check and notify right away (for testing)
 #
 # Does nothing when: UPDATE_CHECK=0 in features.conf, Wasteland isn't the
 # current theme, the screen is locked, the shell isn't answering, or the theme
-# folder isn't a git clone. It never changes any files itself.
-#
-#   wasteland-update-check          normal run (daily limit applies)
-#   wasteland-update-check --now    ignore the daily limit and the "already told" note
-#
-# Details: journalctl --user -t wasteland-update-check
+# folder isn't a git clone. It never changes any files itself. Every outcome,
+# skips included, is logged: journalctl --user -t wasteland-update-check
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
@@ -28,8 +30,11 @@ STAMP="$WL_STATE_DIR/wasteland-update-checked"
 TOLD="$WL_STATE_DIR/wasteland-update-notified"
 log() { logger -t "$TAG" -- "$*" 2>/dev/null || true; [[ -t 2 ]] && echo "$TAG: $*" >&2; return 0; }
 
-NOW=0
-[[ ${1:-} == --now ]] && NOW=1
+MODE=daily
+case ${1:-} in
+  --now) MODE=now ;;
+  --login) MODE=login ;;
+esac
 
 # UPDATE_CHECK from the shipped defaults, then the user's copy (plain 0/1 only).
 UPDATE_CHECK=1
@@ -37,24 +42,38 @@ for conf in "$WL_EXTRAS/features.conf" "$WL_USER_CONF_DIR/features.conf"; do
   value=$(grep -E '^UPDATE_CHECK=[01]' "$conf" 2>/dev/null | tail -n 1 | cut -c14)
   [[ -n $value ]] && UPDATE_CHECK=$value
 done
-[[ $UPDATE_CHECK == 1 ]] || exit 0
-[[ $(cat "$WL_THEME_NAME_FILE" 2>/dev/null) == wasteland ]] || exit 0
-git -C "$WL_THEME_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1 || exit 0
-upstream=$(git -C "$WL_THEME_DIR" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null) || exit 0
+[[ $UPDATE_CHECK == 1 ]] || { log "$MODE: off (UPDATE_CHECK=0)"; exit 0; }
+[[ $(cat "$WL_THEME_NAME_FILE" 2>/dev/null) == wasteland ]] || { log "$MODE: Wasteland isn't the current theme; skipped"; exit 0; }
+git -C "$WL_THEME_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1 || { log "$MODE: theme folder isn't a git clone; skipped"; exit 0; }
+upstream=$(git -C "$WL_THEME_DIR" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null) || { log "$MODE: no upstream branch; skipped"; exit 0; }
 
-# Once a day at most (20 h, so a daily login never just misses it).
-if (( ! NOW )) && [[ -n $(find "$STAMP" -mmin -1200 2>/dev/null) ]]; then
+# Theme switches: once a day at most (20 h, so a daily habit never just
+# misses it). Logins always check.
+if [[ $MODE == daily && -n $(find "$STAMP" -mmin -1200 2>/dev/null) ]]; then
+  log "daily: already checked in the last 20 h; skipped"
   exit 0
 fi
 
 # Wait up to ~60 s for the shell (at login it may still be starting), and
 # only go on while the screen is unlocked.
 for _ in $(seq 1 60); do wl_shell_up && break; sleep 1; done
-wl_shell_up || { log "shell not answering; skipped"; exit 0; }
-[[ $(wl_lock_state) == unlocked ]] || { log "screen locked or unknown; skipped"; exit 0; }
+wl_shell_up || { log "$MODE: shell not answering; skipped"; exit 0; }
+[[ $(wl_lock_state) == unlocked ]] || { log "$MODE: screen locked or unknown; skipped"; exit 0; }
 
-if ! timeout 30 nice -n 19 git -C "$WL_THEME_DIR" fetch --quiet 2>/dev/null; then
-  log "couldn't reach the git remote; will try again next time"
+# Right after a boot the network may not be up yet: at login, try up to five
+# times a minute apart.
+tries=1
+[[ $MODE == login ]] && tries=5
+fetched=0
+for (( i = 1; i <= tries; i++ )); do
+  if timeout 30 nice -n 19 git -C "$WL_THEME_DIR" fetch --quiet 2>/dev/null; then
+    fetched=1
+    break
+  fi
+  (( i < tries )) && sleep 60
+done
+if (( ! fetched )); then
+  log "$MODE: couldn't reach the git remote ($tries attempt(s)); will try again next time"
   exit 0
 fi
 mkdir -p "$WL_STATE_DIR"
@@ -62,15 +81,19 @@ touch "$STAMP"
 
 behind=$(git -C "$WL_THEME_DIR" rev-list --count "HEAD..$upstream" 2>/dev/null || echo 0)
 if (( behind == 0 )); then
-  log "up to date"
+  log "$MODE: up to date"
   exit 0
 fi
 head=$(git -C "$WL_THEME_DIR" rev-parse --short "$upstream")
-if (( ! NOW )) && [[ $(cat "$TOLD" 2>/dev/null) == "$head" ]]; then
-  log "$behind update(s) waiting ($head), already announced"
+# Theme switches announce each version once; a login always reminds you.
+if [[ $MODE == daily && $(cat "$TOLD" 2>/dev/null) == "$head" ]]; then
+  log "daily: $behind update(s) waiting ($head), already announced"
   exit 0
 fi
 printf '%s\n' "$head" > "$TOLD"
+if [[ $(omarchy-shell notifications isDnd 2>/dev/null) == on ]]; then
+  log "$MODE: Do Not Disturb is on; the notification goes to the notification list"
+fi
 
 latest=$(git -C "$WL_THEME_DIR" log -1 --format=%s "$upstream")
 # The notification server renders markup and links in the body; a commit
