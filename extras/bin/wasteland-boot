@@ -61,10 +61,15 @@ SPLASH = [
 skipped = False
 old_term = None
 fd = None
-PHASE_FILE = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "wasteland-boot.phase")
+# Only in the private per-user runtime dir: a fixed name in a shared /tmp
+# could be planted by another user. No runtime dir, no phase file.
+_RUNTIME = os.environ.get("XDG_RUNTIME_DIR", "")
+PHASE_FILE = os.path.join(_RUNTIME, "wasteland-boot.phase") if _RUNTIME else ""
 
 
 def set_phase(name: str) -> None:
+    if not PHASE_FILE:
+        return
     try:
         with open(PHASE_FILE, "w", encoding="utf-8") as fh:
             fh.write(name + "\n")
@@ -133,7 +138,7 @@ def restore(_signum=None, _frame=None) -> None:
     except Exception:
         pass
     try:
-        if os.path.exists(PHASE_FILE):
+        if PHASE_FILE and os.path.exists(PHASE_FILE):
             os.unlink(PHASE_FILE)
     except OSError:
         pass

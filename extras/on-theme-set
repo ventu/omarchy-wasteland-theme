@@ -78,7 +78,8 @@ labels_json() {
   [[ -z ${raw//[[:space:],]/} ]] && return 0
   IFS=',' read -ra items <<< "$raw"
   for item in "${items[@]:0:10}"; do
-    item=$(printf '%s' "$item" | tr -d '\000-\037')
+    # No control characters, and no < > (the bar would read them as markup).
+    item=$(printf '%s' "$item" | tr -d '\000-\037<>')
     item="${item#"${item%%[![:space:]]*}"}"; item="${item%"${item##*[![:space:]]}"}"
     item=${item//\\/\\\\}; item=${item//\"/\\\"}
     out+="${out:+,}\"$item\""

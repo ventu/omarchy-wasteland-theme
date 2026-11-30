@@ -38,7 +38,14 @@ fi
 # Run a copy of the stock launcher with only its terminal command changed.
 # It runs from a file, not bash -c, because the launcher's own pgrep for the
 # screensaver class would otherwise match this script's command line.
-copy="${XDG_RUNTIME_DIR:-/tmp}/wasteland-launch-screensaver"
+# The copy goes in the private per-user runtime dir only. A fixed name in a
+# shared /tmp could be planted by another user and then run as you, so
+# without a runtime dir we use the stock screensaver instead.
+if [[ -z ${XDG_RUNTIME_DIR:-} || ! -d $XDG_RUNTIME_DIR || ! -O $XDG_RUNTIME_DIR ]]; then
+  log "no private XDG_RUNTIME_DIR; using the stock screensaver"
+  exec "$STOCK" "$@"
+fi
+copy="$XDG_RUNTIME_DIR/wasteland-launch-screensaver"
 sed "s|-e omarchy-screensaver\$|-e $SAVER|" "$STOCK" > "$copy.tmp" && mv "$copy.tmp" "$copy"
 if [[ $(grep -c -- "-e $SAVER\$" "$copy") -lt 1 ]]; then
   # Upstream changed the launcher: fall back to the stock screensaver.

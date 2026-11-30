@@ -25,7 +25,9 @@ HOME = os.path.expanduser("~")
 CURRENT = os.path.join(HOME, ".local/state/omarchy/current")
 THEME_NAME = os.path.join(CURRENT, "theme.name")
 ON_THEME_SET = os.path.join(HOME, ".config/omarchy/themes/wasteland/extras/on-theme-set")
-RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
+# The single-copy lock lives in the private per-user runtime dir only (a
+# fixed name in a shared /tmp could be planted by another user).
+RUNTIME = os.environ.get("XDG_RUNTIME_DIR", "")
 
 IN_CREATE, IN_MOVED_TO, IN_DELETE_SELF, IN_MOVE_SELF = 0x100, 0x80, 0x400, 0x800
 EVENT = struct.Struct("iIII")
@@ -45,6 +47,8 @@ def refresh():
 
 
 def main():
+    if not RUNTIME or not os.path.isdir(RUNTIME) or os.stat(RUNTIME).st_uid != os.getuid():
+        return 0  # no private runtime dir: not in a desktop session
     lock = open(os.path.join(RUNTIME, "wasteland-aura-watch.lock"), "w")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

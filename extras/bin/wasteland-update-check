@@ -73,6 +73,10 @@ fi
 printf '%s\n' "$head" > "$TOLD"
 
 latest=$(git -C "$WL_THEME_DIR" log -1 --format=%s "$upstream")
+# The notification server renders markup and links in the body; a commit
+# title is outside text, so show it as plain text.
+# (Replacements quoted: in bash 5.2+ a bare & there means "the matched text".)
+latest=${latest//&/'&amp;'}; latest=${latest//</'&lt;'}; latest=${latest//>/'&gt;'}
 plural=""
 (( behind == 1 )) || plural=s
 title="Wasteland update available"
