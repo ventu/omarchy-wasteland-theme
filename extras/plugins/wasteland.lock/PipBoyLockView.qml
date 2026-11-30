@@ -510,7 +510,11 @@ Item {
               anchors.bottom: parent.bottom
               anchors.bottomMargin: Math.round(6 * root.ui)
               color: root.colorPhosphor
-              visible: root.caretOn && root.showPasswordCursor
+              // Only once something is typed: an empty field shows the "_"
+              // after the placeholder instead. cursorVisible does not hide a
+              // custom delegate, so without the length check both appeared.
+              visible: passwordInput.text.length > 0 && passwordInput.activeFocus
+                && root.inputEnabled && root.caretOn && root.showPasswordCursor
             }
           }
 
