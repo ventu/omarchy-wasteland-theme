@@ -28,7 +28,7 @@ automatically.
 | | |
 |---|---|
 | ![Lock screen](images/lock.png) | ![Screensaver](images/screensaver.png) |
-| **Pip-Boy lock screen.** PIP-OS styling with the Vault Boy mascot. The screen switches off like an old CRT when you lock it and flickers back to life when you unlock. | **Overseer screensaver.** Terminal logs slowly type themselves out next to a radiation symbol, and it barely touches your CPU. |
+| **Pip-Boy lock screen.** PIP-OS styling with the Vault Boy mascot. The screen switches off like an old CRT when you lock it and flickers back to life when you unlock. The status line is live: HP is free memory, AP is idle CPU, RAD is your hottest temperature sensor in °C, and PWR shows battery charge (CHRG / BATT / FULL). | **Overseer screensaver.** Terminal logs slowly type themselves out next to a radiation symbol, and it barely touches your CPU. |
 | ![Boot animation](images/boot.png) | ![Boot splash](images/boot-splash.png) |
 | **Boot animation** that plays after you log in (press any key to skip it). | It finishes on a splash screen, then your desktop powers on. |
 

@@ -54,11 +54,47 @@ Item {
   property string batteryCapacity: ""
   property string batteryStatus: ""
   property string hostNameText: "OMARCHY"
+  // Most laptops name the battery BAT0; some use BAT1.
+  property string batteryDir: "/sys/class/power_supply/BAT0"
+
+  // Live readouts for the HP / AP / RAD line (filled in by statsProc):
+  // HP = free memory %, AP = idle CPU %, RAD = hottest sensor in °C.
+  property int hpValue: -1
+  property int apValue: -1
+  property int radValue: -1
+  property var cpuPrev: null
+  readonly property string statsText: {
+    function v(n, max) { return n < 0 ? "--" : (max ? n + "/" + max : String(n)) }
+    return "HP  " + v(hpValue, 100) + "      AP  " + v(apValue, 100) + "      RAD  " + v(radValue, 0)
+  }
+
+  readonly property var wastelandMonths: ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
+  function pad2(n) { return n < 10 ? "0" + n : String(n) }
+
+  function applyStats(raw) {
+    var lines = String(raw || "").split("\n")
+    // Line 1: MemTotal MemAvailable (kB)
+    var mem = String(lines[0] || "").trim().split(/\s+/).map(Number)
+    if (mem.length === 2 && mem[0] > 0) root.hpValue = Math.round(100 * mem[1] / mem[0])
+    // Line 2: the aggregate "cpu" line of /proc/stat
+    var cpu = String(lines[1] || "").trim().split(/\s+/).slice(1).map(Number)
+    if (cpu.length >= 5) {
+      var idle = cpu[3] + (cpu[4] || 0)
+      var total = cpu.reduce(function(a, b) { return a + (b || 0) }, 0)
+      if (root.cpuPrev && total > root.cpuPrev.total)
+        root.apValue = Math.round(100 * (idle - root.cpuPrev.idle) / (total - root.cpuPrev.total))
+      root.cpuPrev = { idle: idle, total: total }
+    }
+    // Line 3: hottest thermal reading in millidegrees
+    var t = parseInt(String(lines[2] || "").trim(), 10)
+    if (t > 0) root.radValue = Math.round(t / 1000)
+  }
 
   readonly property string powerText: {
     if (!batteryCapacity) return ""
     var st = String(batteryStatus || "").toUpperCase()
-    var suffix = st === "CHARGING" ? " +" : (st === "DISCHARGING" ? " -" : "")
+    // Spelled out: a bare "+" or "-" after the percentage read like a typo.
+    var suffix = st === "CHARGING" ? "  CHRG" : (st === "FULL" ? "  FULL" : (st === "DISCHARGING" ? "  BATT" : ""))
     return "PWR  " + batteryCapacity + "%" + suffix
   }
   readonly property string wallpaperSource: {
@@ -74,7 +110,10 @@ Item {
   signal wakeRequested()
 
   function formatClock() {
-    return Qt.formatDateTime(new Date(), "yyyy-MM-dd  HH:mm")
+    // Same style as the Wasteland bar clock: 15.NOV.2026  13:37
+    var d = new Date()
+    return pad2(d.getDate()) + "." + wastelandMonths[d.getMonth()] + "." + d.getFullYear()
+      + "  " + pad2(d.getHours()) + ":" + pad2(d.getMinutes())
   }
 
   function forcePasswordFocus() {
@@ -128,17 +167,18 @@ Item {
 
   FileView {
     id: batteryFile
-    path: "/sys/class/power_supply/BAT0/capacity"
+    path: root.batteryDir + "/capacity"
     watchChanges: true
     blockLoading: true
     printErrors: false
     onLoaded: root.batteryCapacity = String(text() || "").trim()
+    onLoadFailed: if (root.batteryDir.slice(-4) === "BAT0") root.batteryDir = "/sys/class/power_supply/BAT1"
     onFileChanged: reload()
   }
 
   FileView {
     id: batteryStatusFile
-    path: "/sys/class/power_supply/BAT0/status"
+    path: root.batteryDir + "/status"
     watchChanges: true
     blockLoading: true
     printErrors: false
@@ -151,6 +191,28 @@ Item {
     running: true
     repeat: true
     onTriggered: root.clockText = root.formatClock()
+  }
+
+  // HP / AP / RAD readouts: one tiny read of /proc and /sys every 3 s, only
+  // while the lock view is on screen. No sampling happens on the desktop.
+  Process {
+    id: statsProc
+    command: ["bash", "-c",
+      "awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{print t, a}' /proc/meminfo; " +
+      "head -n1 /proc/stat; " +
+      "cat /sys/class/thermal/thermal_zone*/temp /sys/class/hwmon/hwmon*/temp*_input 2>/dev/null | sort -n | tail -n1"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: root.applyStats(text)
+    }
+  }
+
+  Timer {
+    interval: 3000
+    running: root.visible
+    repeat: true
+    triggeredOnStart: true
+    onTriggered: if (!statsProc.running) statsProc.running = true
   }
 
   Timer {
@@ -564,7 +626,7 @@ Item {
     Text {
       anchors.horizontalCenter: parent.horizontalCenter
       textFormat: Text.PlainText
-      text: "HP  100/100      AP  90/90      RAD  0"
+      text: root.statsText
       color: root.colorMuted
       font.family: root.monoFont
       font.pixelSize: Math.round(13 * root.ui)

@@ -381,7 +381,9 @@ BarWidget {
         bar: root.bar
         text: root.tabs ? root.tabLabel(modelData, slot)
           : (shown ? root.modeGlyph(root.activeMode) : (slot === root.slots ? "0" : String(slot)))
-        opacity: root.tabs ? (shown ? 1 : (occupied ? 0.75 : 0.4)) : (occupied || shown ? 1 : 0.5)
+        // Empty tabs were 0.4 and nearly vanished on the dark bar; 0.6 stays
+        // readable while still clearly behind occupied (0.85) and active (1).
+        opacity: root.tabs ? (shown ? 1 : (occupied ? 0.85 : 0.6)) : (occupied || shown ? 1 : 0.5)
         fontSize: root.tabs ? Math.round(Style.font.body * 0.85) : Style.font.body
         foreground: root.tabs && shown ? root.tabAccent : root.tabColor
         tooltipText: root.tabs && shown ? "Workspace " + slot + " \u2022 " + root.activeMode + " (click to change layout)" : ""
