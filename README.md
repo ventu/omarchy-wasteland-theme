@@ -92,6 +92,11 @@ button that opens a terminal and runs `wasteland-update`. Each new version is
 announced once. Don't want it? Set `UPDATE_CHECK=0` in your `features.conf`.
 Details go to `journalctl --user -t wasteland-update-check`.
 
+![Update notification](images/update-notification.png)
+
+With Do Not Disturb on, the notification goes quietly into your notification
+list instead of popping up; the Update button still works from there.
+
 If you update with `omarchy theme update` instead, run the installer again
 afterwards (or just `wasteland-update`). If you forget, you'll get a
 notification the next time you switch to Wasteland.

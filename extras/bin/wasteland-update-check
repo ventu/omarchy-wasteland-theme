@@ -76,7 +76,9 @@ latest=$(git -C "$WL_THEME_DIR" log -1 --format=%s "$upstream")
 plural=""
 (( behind == 1 )) || plural=s
 title="Wasteland update available"
-body="$behind new change$plural, latest: $latest. Click Update, or run: wasteland-update"
+# The popup shows about two lines: what to do first, then the newest change
+# (a long title may be cut off; the Update button is always there).
+body="$behind new change$plural. Click Update, or run wasteland-update."$'\n'"Latest: $latest"
 log "$behind update(s) waiting ($head); notifying"
 
 command -v notify-send >/dev/null 2>&1 || exit 0
