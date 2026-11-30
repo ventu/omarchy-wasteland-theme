@@ -96,6 +96,37 @@ If you update with `omarchy theme update` instead, run the installer again
 afterwards (or just `wasteland-update`). If you forget, you'll get a
 notification the next time you switch to Wasteland.
 
+#### Installed before automatic updates? Update once by hand
+
+`wasteland-update` and the daily update check arrived in extras 1.1.1. If you
+installed Wasteland before that, your machine doesn't have them yet and won't
+tell you about new versions. To see which version you have:
+
+    cat ~/.config/omarchy/wasteland/installed-version
+
+If that prints `1.1.1` or newer, you're set: just run `wasteland-update`. If it
+prints `1.1.0`, or "No such file" (that means 1.0), update once by hand. Make
+sure your screen is unlocked, then:
+
+    omarchy theme update
+    bash ~/.config/omarchy/themes/wasteland/extras/install.sh
+
+That's it. From then on `wasteland-update` and the update notification take
+care of it. Your `features.conf` settings and tab names stay as they are.
+
+If `omarchy theme update` doesn't print `Updating: wasteland`, your theme folder
+was copied rather than installed with `omarchy theme install`, so it can't
+update itself. (Check with `ls ~/.config/omarchy/themes/wasteland/.git`: "No
+such file" means it was copied.) Swap it for a fresh copy.
+The old one moves to your home folder (not next to the others, where Omarchy
+would list it as a theme), and the installer backs up everything else:
+
+    mv ~/.config/omarchy/themes/wasteland ~/wasteland-theme-old-$(date +%Y%m%d)
+    git clone https://github.com/ventu/omarchy-wasteland-theme ~/.config/omarchy/themes/wasteland
+    bash ~/.config/omarchy/themes/wasteland/extras/install.sh
+
+Once everything works, you can delete the `~/wasteland-theme-old-*` folder.
+
 The extras also check that a lock screen is running: at login, after every
 theme switch and at the end of the install. If `wasteland.lock` ever fails to
 load (after a big Omarchy update, say), Omarchy's own lock screen is turned
